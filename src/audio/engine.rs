@@ -4,10 +4,11 @@ use std::io::BufReader;
 use rodio::{Decoder, DeviceSinkBuilder, MixerDeviceSink, Player, Source};
 
 use crate::audio::synth::{
-    BellSource, BinauralSource, CafeSource, FireplaceSource, ForestSource, NoiseKind,
+    BellSource, BinauralSource, CafeSource, ForestSource, NoiseKind,
     NoiseSource, OceanSource, RainSource,
 };
 use crate::audio::track::{TrackId, TrackInfo};
+use crate::audio::fireplace::fireplace_source;
 
 pub struct AudioEngine {
     sink_handle: Option<MixerDeviceSink>,
@@ -60,8 +61,7 @@ impl AudioEngine {
                     player.append(src);
                 }
                 TrackId::Fireplace => {
-                    let src = FireplaceSource::new(202).repeat_infinite();
-                    player.append(src);
+                    player.append(fireplace_source());
                 }
                 TrackId::Forest => {
                     let src = ForestSource::new(303).repeat_infinite();

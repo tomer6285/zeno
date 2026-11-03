@@ -315,86 +315,6 @@ impl Source for RainSource {
     }
 }
 
-/// Procedural Fireplace / Campfire Sound Generator
-/// Low warm rumble + wood crackles, pops, and embers with Poisson distribution
-pub struct FireplaceSource {
-    rng: FastRng,
-    brown: NoiseSource,
-    pop_env: f32,
-    pop_freq: f32,
-    pop_phase: f32,
-    channel_toggle: bool,
-    current_sample: f32,
-}
-
-impl FireplaceSource {
-    pub fn new(seed: u32) -> Self {
-        Self {
-            rng: FastRng::new(seed),
-            brown: NoiseSource::new(NoiseKind::Brown, seed + 20),
-            pop_env: 0.0,
-            pop_freq: 800.0,
-            pop_phase: 0.0,
-            channel_toggle: false,
-            current_sample: 0.0,
-        }
-    }
-}
-
-impl Iterator for FireplaceSource {
-    type Item = f32;
-
-    fn next(&mut self) -> Option<f32> {
-        self.channel_toggle = !self.channel_toggle;
-        if self.channel_toggle {
-            // Low fireplace rumble
-            let rumble = self.brown.next().unwrap_or(0.0) * 0.45;
-
-            // Trigger crackle/pop
-            if self.pop_env <= 0.001 && self.rng.next_f32() < 0.0006 {
-                self.pop_env = self.rng.next_f32() * 0.7 + 0.3;
-                self.pop_freq = 600.0 + self.rng.next_f32() * 1400.0;
-            }
-
-            let mut pop = 0.0;
-            if self.pop_env > 0.001 {
-                self.pop_phase = (self.pop_phase + self.pop_freq / SAMPLE_RATE as f32).fract();
-                let sine = (self.pop_phase * 2.0 * PI).sin();
-                let noise = self.rng.next_signed();
-                pop = (sine * 0.7 + noise * 0.3) * self.pop_env;
-                self.pop_env *= 0.985; // fast decay
-            }
-
-            // Hissing micro-sparks
-            let spark = if self.rng.next_f32() < 0.005 {
-                self.rng.next_signed() * 0.15
-            } else {
-                0.0
-            };
-
-            let out = rumble + pop + spark;
-            self.current_sample = out.clamp(-1.0, 1.0);
-        }
-
-        Some(self.current_sample)
-    }
-}
-
-impl Source for FireplaceSource {
-    fn current_span_len(&self) -> Option<usize> {
-        None
-    }
-    fn channels(&self) -> NonZero<u16> {
-        NonZero::new(2).unwrap()
-    }
-    fn sample_rate(&self) -> NonZero<u32> {
-        NonZero::new(SAMPLE_RATE).unwrap()
-    }
-    fn total_duration(&self) -> Option<Duration> {
-        None
-    }
-}
-
 /// Procedural Forest / Wind / Birds Sound Generator
 /// Gentle wind rustle with occasional melodic bird chirps
 pub struct ForestSource {
@@ -706,13 +626,11 @@ mod tests {
     #[test]
     fn test_procedural_sources() {
         let mut rain = RainSource::new(10);
-        let mut fire = FireplaceSource::new(20);
         let mut ocean = OceanSource::new(30);
         let mut bell = BellSource::new(528.0, 0.5);
 
         for _ in 0..100 {
             assert!(rain.next().unwrap().abs() <= 1.0);
-            assert!(fire.next().unwrap().abs() <= 1.0);
             assert!(ocean.next().unwrap().abs() <= 1.0);
             assert!(bell.next().unwrap().abs() <= 1.5);
         }

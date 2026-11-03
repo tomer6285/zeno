@@ -1,4 +1,5 @@
 pub mod engine;
+pub mod fireplace;
 pub mod loader;
 pub mod presets;
 pub mod synth;

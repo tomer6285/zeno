@@ -9,15 +9,15 @@ Zeno pairs multi-track ambient sound mixing with flexible focus timing (Pomodoro
 ## Features
 
 - **Ambient Multi-Track Audio Mixing**:
-  - Pre-packaged procedural ambient tracks:
+  - Built-in ambient tracks:
     - Rain / Thunderstorm
-    - Fireplace / Campfire crackles
+    - Fireplace / Campfire crackles (bundled wood-fire recording)
     - Forest / Gentle wind & birds
     - Coffee Shop / Murmur
     - White, Pink, and Brown noise
     - Ocean waves
   - Pure sine wave binaural beats generator (Alpha 10Hz, Beta 14Hz, Gamma 40Hz).
-  - Anti-fatigue audio events: randomized distant thunder rolls, fireplace ember sparks, and forest bird chirps.
+  - Anti-fatigue audio events: randomized distant thunder rolls and forest bird chirps.
   - Smooth volume fading and crossfades (no pops or audio clipping).
   - Master volume and one-touch global mute (`m`).
   - Auto-discovery of custom audio files (`.ogg`, `.mp3`, `.flac`, `.wav`) in `~/.config/zeno/sounds/`.

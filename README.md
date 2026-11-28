@@ -12,7 +12,7 @@ Zeno pairs multi-track ambient sound mixing with flexible focus timing (Pomodoro
   - Built-in ambient tracks:
     - Rain / Thunderstorm
     - Fireplace / Campfire crackles (bundled wood-fire recording)
-    - Forest / Gentle wind & birds
+    - Forest / Wild bird chirps
     - Coffee Shop / Murmur
     - White, Pink, and Brown noise
     - Ocean waves

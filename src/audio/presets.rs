@@ -109,9 +109,9 @@ impl VisualizerType {
             VisualizerType::Window => "Rain, Cozy Cabin, Cafe chatter",
             VisualizerType::Ripples => "Zen Garden, Soft Rain, 10Hz Alpha tone",
             VisualizerType::Shore => "Ocean Waves, Pink Noise",
-            VisualizerType::Fire => "Campfire, Forest Wind, Distant rain",
+            VisualizerType::Fire => "Campfire, Forest, Distant rain",
             VisualizerType::Fireflies => "Forest, Campfire, Night breeze",
-            VisualizerType::Leaves => "Forest, Gentle Wind, Birds",
+            VisualizerType::Leaves => "Forest bird chirps",
             VisualizerType::Aurora => "Deep Space, 40Hz Gamma tone, Brown Noise",
             VisualizerType::Starfield => "Brown Noise, White Noise, 40Hz Gamma tone",
             VisualizerType::Wave => "Active multi-track frequencies",
@@ -181,7 +181,7 @@ impl Preset {
         vec![
             Preset::new(
                 "Cozy Cabin",
-                "Fireplace, gentle rain, and soft forest wind",
+                "Fireplace, gentle rain, and forest birds",
                 VisualizerType::Fire,
                 None,
                 &[("fireplace", 0.60), ("rain", 0.35), ("forest", 0.15)],

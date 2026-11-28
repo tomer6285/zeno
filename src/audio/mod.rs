@@ -1,3 +1,4 @@
+mod cafe;
 pub mod engine;
 pub mod fireplace;
 pub mod loader;
@@ -24,8 +25,8 @@ impl AudioController {
         let mut tracks = vec![
             TrackInfo::new(TrackId::Rain, "Rain", "Rainfall and distant thunder", TrackCategory::Nature),
             TrackInfo::new(TrackId::Fireplace, "Fireplace", "Cozy wood crackles and embers", TrackCategory::Nature),
-            TrackInfo::new(TrackId::Forest, "Forest", "Gentle wind and wild bird chirps", TrackCategory::Nature),
-            TrackInfo::new(TrackId::Cafe, "Cafe", "Warm background murmurs and clinks", TrackCategory::Urban),
+            TrackInfo::new(TrackId::Forest, "Forest", "Occasional wild bird chirps", TrackCategory::Nature),
+            TrackInfo::new(TrackId::Cafe, "Cafe", "Soft café chatter, cups, and espresso", TrackCategory::Urban),
             TrackInfo::new(TrackId::WhiteNoise, "White Noise", "Uniform broadband static for blocking noise", TrackCategory::Noise),
             TrackInfo::new(TrackId::PinkNoise, "Pink Noise", "Balanced 1/f noise for concentration", TrackCategory::Noise),
             TrackInfo::new(TrackId::BrownNoise, "Brown Noise", "Deep, warm low-frequency roar", TrackCategory::Noise),

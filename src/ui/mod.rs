@@ -213,7 +213,13 @@ pub fn render(f: &mut Frame, app: &mut App) {
             render_save_preset_modal(f, area, input_text, theme);
         }
         ModalState::AddSound(dialog) => {
-            add_sound::render(f, dialog, app.sound_import.is_some(), theme);
+            add_sound::render(f, dialog, theme);
+        }
+        ModalState::NameSound { source, input_text, error } => {
+            add_sound::render_name(f, input_text, source.is_some(), app.sound_import.is_some(), error.as_deref(), theme);
+        }
+        ModalState::SoundError(error) => {
+            add_sound::render_error(f, error, theme);
         }
         ModalState::Help => {
             render_help_modal(f, area, theme);

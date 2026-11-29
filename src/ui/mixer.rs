@@ -198,7 +198,17 @@ pub fn render_mixer(
     }
 
     // 4. Footer Navigation Hint
-    let hint_spans = if is_focused {
+    let custom_selected = audio.tracks.get(selected_index).is_some_and(|track| track.custom_path.is_some());
+    let hint_spans = if is_focused && custom_selected {
+        Line::from(vec![
+            Span::styled("[a] ", Style::default().fg(theme.accent).add_modifier(Modifier::BOLD)),
+            Span::raw("Add sound  "),
+            Span::styled("[R] ", Style::default().fg(theme.accent).add_modifier(Modifier::BOLD)),
+            Span::raw("Rename  "),
+            Span::styled("[Ctrl+D] ", Style::default().fg(theme.accent).add_modifier(Modifier::BOLD)),
+            Span::raw("Delete entry"),
+        ])
+    } else if is_focused {
         Line::from(vec![
             Span::styled("[a] ", Style::default().fg(theme.accent).add_modifier(Modifier::BOLD)),
             Span::raw("Add sound  "),

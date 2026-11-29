@@ -11,6 +11,7 @@ use engine::AudioEngine;
 use loader::discover_user_sounds;
 pub use presets::{Preset, VisualizerType};
 pub use track::{TrackCategory, TrackId, TrackInfo};
+use crate::config::AppConfig;
 
 pub struct AudioController {
     pub engine: AudioEngine,
@@ -21,7 +22,7 @@ pub struct AudioController {
 }
 
 impl AudioController {
-    pub fn new() -> Self {
+    pub fn new(config: &AppConfig) -> Self {
         let mut tracks = vec![
             TrackInfo::new(TrackId::Rain, "Rain", "Rainfall and distant thunder", TrackCategory::Nature),
             TrackInfo::new(TrackId::Fireplace, "Fireplace", "Cozy wood crackles and embers", TrackCategory::Nature),
@@ -35,8 +36,16 @@ impl AudioController {
         ];
 
         // Discover any custom audio files in ~/.config/zeno/sounds
-        let custom_tracks = discover_user_sounds();
-        tracks.extend(custom_tracks);
+        tracks.extend(discover_user_sounds().into_iter().filter_map(|mut track| {
+            let id = track.id.as_str();
+            if config.removed_sounds.contains(id) {
+                return None;
+            }
+            if let Some(name) = config.sound_names.get(id) {
+                track.name.clone_from(name);
+            }
+            Some(track)
+        }));
 
         let mut engine = AudioEngine::new();
         engine.init_tracks(&tracks);

@@ -128,6 +128,12 @@ impl AudioEngine {
         player.detach();
     }
 
+    pub fn remove_custom_player(&mut self, id: &TrackId) {
+        if matches!(id, TrackId::Custom(_)) {
+            self.players.remove(id);
+        }
+    }
+
     fn load_custom_player(&mut self, track: &TrackInfo) -> Result<(), String> {
         let Some(path) = &track.custom_path else { return Ok(()) };
         let handle = self.sink_handle.as_ref().ok_or("No audio output device")?;

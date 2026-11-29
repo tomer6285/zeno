@@ -264,7 +264,7 @@ fn expand_home(input: &str) -> PathBuf {
     PathBuf::from(input)
 }
 
-pub fn render(f: &mut Frame, dialog: &AddSound, importing: bool, theme: &Theme) {
+pub fn render(f: &mut Frame, dialog: &AddSound, theme: &Theme) {
     let area = f.area();
     let width = area.width.min(88);
     let height = area.height.min(16);
@@ -297,10 +297,8 @@ pub fn render(f: &mut Frame, dialog: &AddSound, importing: bool, theme: &Theme) 
         start += dialog.input[start..].chars().next().unwrap().len_utf8();
     }
     f.render_widget(Paragraph::new(&dialog.input[start..]), path);
-    if !importing {
-        let cursor = Line::raw(&dialog.input[start..dialog.cursor]).width() as u16;
-        f.set_cursor_position((path.x + cursor, path.y));
-    }
+    let cursor = Line::raw(&dialog.input[start..dialog.cursor]).width() as u16;
+    f.set_cursor_position((path.x + cursor, path.y));
 
     let visible = list.height as usize;
     let offset = dialog
@@ -338,16 +336,12 @@ pub fn render(f: &mut Frame, dialog: &AddSound, importing: bool, theme: &Theme) 
         .error
         .as_deref()
         .or(dialog.directory_error.as_deref());
-    let message = if importing {
-        "Importing sound…"
+    let message = error.unwrap_or(if dialog.matches.is_empty() {
+        "No matching folders or sounds."
     } else {
-        error.unwrap_or(if dialog.matches.is_empty() {
-            "No matching folders or sounds."
-        } else {
-            ""
-        })
-    };
-    let style = Style::default().fg(if !importing && error.is_some() {
+        ""
+    });
+    let style = Style::default().fg(if error.is_some() {
         theme.error
     } else {
         theme.text_muted
@@ -358,12 +352,69 @@ pub fn render(f: &mut Frame, dialog: &AddSound, importing: bool, theme: &Theme) 
             .wrap(Wrap { trim: true }),
         status,
     );
-    if !importing {
-        f.render_widget(
-            Paragraph::new("↑/↓ Select  Tab Complete  Enter Open/Add  Ctrl+U Clear  Esc Close"),
-            help,
-        );
+    f.render_widget(
+        Paragraph::new("↑/↓ Select  Tab Complete  Enter Open/Choose  Ctrl+U Clear  Esc Close"),
+        help,
+    );
+}
+
+pub fn render_name(f: &mut Frame, input: &str, adding: bool, importing: bool, error: Option<&str>, theme: &Theme) {
+    let (title, help) = if adding {
+        (" Name new sound ", "Enter Add (blank uses filename)  Ctrl+U Clear  Esc Cancel")
+    } else {
+        (" Rename sound ", "Enter Save  Ctrl+U Clear  Esc Cancel")
+    };
+    let popup = render_sound_popup(f, title, theme);
+    if popup.width < 2 || popup.height < 4 {
+        return;
     }
+    let [field, status, footer] = Layout::vertical([
+        Constraint::Length(1),
+        Constraint::Min(2),
+        Constraint::Length(1),
+    ]).areas(popup);
+    let mut visible = input;
+    while Line::raw(visible).width() >= field.width as usize {
+        visible = &visible[visible.chars().next().unwrap().len_utf8()..];
+    }
+    f.render_widget(Paragraph::new(visible), field);
+    if importing {
+        f.render_widget(Paragraph::new("Importing sound…"), status);
+    } else {
+        f.set_cursor_position((field.x + Line::raw(visible).width() as u16, field.y));
+        if let Some(error) = error {
+            f.render_widget(Paragraph::new(error).style(Style::default().fg(theme.error)).wrap(Wrap { trim: true }), status);
+        }
+        f.render_widget(Paragraph::new(help), footer);
+    }
+}
+
+pub fn render_error(f: &mut Frame, error: &str, theme: &Theme) {
+    let popup = render_sound_popup(f, " Sound settings ", theme);
+    f.render_widget(
+        Paragraph::new(vec![Line::raw(error), Line::raw("Enter / Esc Close")]).wrap(Wrap { trim: true }),
+        popup,
+    );
+}
+
+fn render_sound_popup(f: &mut Frame, title: &str, theme: &Theme) -> ratatui::layout::Rect {
+    let area = f.area();
+    let width = area.width.min(70);
+    let height = area.height.min(7);
+    let popup = ratatui::layout::Rect::new(
+        area.x + (area.width - width) / 2,
+        area.y + (area.height - height) / 2,
+        width,
+        height,
+    );
+    f.render_widget(Clear, popup);
+    let block = Block::bordered()
+        .title(title)
+        .style(Style::default().fg(theme.text).bg(theme.surface))
+        .border_style(Style::default().fg(theme.border_active));
+    let inner = block.inner(popup);
+    f.render_widget(block, popup);
+    inner
 }
 
 #[cfg(test)]

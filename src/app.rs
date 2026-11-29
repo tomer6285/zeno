@@ -52,6 +52,8 @@ pub enum ModalState {
     VisualizerMenu { selected_index: usize },
     SaveMixPrompt { input_text: String },
     AddSound(AddSound),
+    NameSound { source: Option<PathBuf>, input_text: String, error: Option<String> },
+    SoundError(String),
     Help,
 }
 
@@ -74,7 +76,7 @@ impl App {
     pub fn new() -> Self {
         let config = AppConfig::load();
         let theme = Theme::default();
-        let mut audio = AudioController::new();
+        let mut audio = AudioController::new(&config);
 
         // Load saved user presets
         audio.user_presets = config.presets.clone();
@@ -149,16 +151,34 @@ impl App {
         };
         self.sound_import = None;
         match result {
-            Ok((track, folder)) => {
+            Ok((mut track, folder)) => {
+                let ModalState::NameSound { input_text, .. } = &self.modal else { return };
+                let name = input_text.trim();
+                let mut config = self.config.clone();
+                config.last_sound_folder = Some(folder);
+                if !name.is_empty() {
+                    config.sound_names.insert(track.id.as_str().to_owned(), name.to_owned());
+                }
+                self.modal = match config.save() {
+                    Ok(()) => {
+                        self.config = config;
+                        if !name.is_empty() {
+                            track.name = name.to_owned();
+                        }
+                        ModalState::None
+                    }
+                    Err(err) => ModalState::NameSound {
+                        source: None,
+                        input_text: if name.is_empty() { track.name.clone() } else { name.to_owned() },
+                        error: Some(format!("Sound imported, but settings could not be saved: {err}")),
+                    },
+                };
                 self.mixer_selected_index = self.audio.tracks.len();
                 self.audio.tracks.push(track);
-                self.config.last_sound_folder = Some(folder);
-                let _ = self.config.save();
-                self.modal = ModalState::None;
             }
             Err(err) => {
-                if let ModalState::AddSound(dialog) = &mut self.modal {
-                    dialog.error = Some(format!("Import failed: {err}"));
+                if let ModalState::NameSound { error, .. } = &mut self.modal {
+                    *error = Some(format!("Import failed: {err}"));
                 }
             }
         }
@@ -166,12 +186,41 @@ impl App {
 
     pub fn handle_paste(&mut self, value: &str) {
         match &mut self.modal {
-            ModalState::AddSound(dialog) if self.sound_import.is_none() => dialog.paste(value),
+            ModalState::AddSound(dialog) => dialog.paste(value),
+            ModalState::NameSound { input_text, .. } if self.sound_import.is_none() => {
+                input_text.extend(value.chars().filter(|ch| !ch.is_control()));
+            }
             ModalState::SaveMixPrompt { input_text } => {
                 input_text.extend(value.chars().filter(|ch| !ch.is_control()));
             }
             _ => {}
         }
+    }
+
+    fn rename_selected_sound(&mut self, name: String) -> std::io::Result<()> {
+        let Some(track) = self.audio.tracks.get_mut(self.mixer_selected_index)
+            .filter(|track| track.custom_path.is_some()) else { return Ok(()) };
+        let mut config = self.config.clone();
+        config.sound_names.insert(track.id.as_str().to_owned(), name.clone());
+        config.save()?;
+        self.config = config;
+        track.name = name;
+        Ok(())
+    }
+
+    fn delete_selected_sound(&mut self) -> std::io::Result<()> {
+        let Some(track) = self.audio.tracks.get(self.mixer_selected_index)
+            .filter(|track| track.custom_path.is_some()) else { return Ok(()) };
+        let mut config = self.config.clone();
+        config.sound_names.remove(track.id.as_str());
+        config.removed_sounds.insert(track.id.as_str().to_owned());
+        config.save()?;
+        self.config = config;
+        self.audio.engine.remove_custom_player(&track.id);
+        self.audio.tracks.remove(self.mixer_selected_index);
+        self.mixer_selected_index = self.mixer_selected_index.min(self.audio.tracks.len().saturating_sub(1));
+        self.audio.active_preset_name = None;
+        Ok(())
     }
 
     fn handle_timer_alert(&mut self, alert: TimerAlert) {
@@ -203,12 +252,59 @@ impl App {
         // 1. Handle modals if open
         match &mut self.modal {
             ModalState::AddSound(dialog) => {
-                if self.sound_import.is_none() {
-                    match dialog.handle_key(key) {
-                        Some(Action::Cancel) => self.modal = ModalState::None,
-                        Some(Action::Import(path)) => self.start_sound_import(path),
-                        None => {}
+                match dialog.handle_key(key) {
+                    Some(Action::Cancel) => self.modal = ModalState::None,
+                    Some(Action::Import(path)) => self.modal = ModalState::NameSound {
+                        source: Some(path),
+                        input_text: String::new(),
+                        error: None,
+                    },
+                    None => {}
+                }
+                return;
+            }
+            ModalState::NameSound { source, input_text, .. } => {
+                if self.sound_import.is_some() {
+                    return;
+                }
+                match key.code {
+                    KeyCode::Esc => self.modal = ModalState::None,
+                    KeyCode::Enter => {
+                        if let Some(path) = source.clone() {
+                            self.start_sound_import(path);
+                        } else {
+                            let name = input_text.trim().to_owned();
+                            let result = if name.is_empty() {
+                                Err(std::io::Error::other("Enter a name for this sound."))
+                            } else {
+                                self.rename_selected_sound(name)
+                            };
+                            match result {
+                                Ok(()) => self.modal = ModalState::None,
+                                Err(err) => {
+                                    if let ModalState::NameSound { error, .. } = &mut self.modal {
+                                        *error = Some(err.to_string());
+                                    }
+                                }
+                            }
+                        }
                     }
+                    KeyCode::Backspace => { input_text.pop(); }
+                    KeyCode::Char('u') if key.modifiers.contains(KeyModifiers::CONTROL) => {
+                        input_text.clear();
+                    }
+                    KeyCode::Char(ch) if !ch.is_control()
+                        && !key.modifiers.intersects(KeyModifiers::CONTROL | KeyModifiers::ALT) =>
+                    {
+                        input_text.push(ch);
+                    }
+                    _ => {}
+                }
+                return;
+            }
+            ModalState::SoundError(_) => {
+                if matches!(key.code, KeyCode::Enter | KeyCode::Esc) {
+                    self.modal = ModalState::None;
                 }
                 return;
             }
@@ -239,7 +335,7 @@ impl App {
                     KeyCode::Backspace => {
                         input_text.pop();
                     }
-                    KeyCode::Char(c) => {
+                    KeyCode::Char(c) if !key.modifiers.contains(KeyModifiers::CONTROL) => {
                         if input_text.len() < 30 {
                             input_text.push(c);
                         }
@@ -281,7 +377,7 @@ impl App {
                         }
                         self.modal = ModalState::None;
                     }
-                    KeyCode::Char('d') => {
+                    KeyCode::Char('d') if key.modifiers == KeyModifiers::NONE => {
                         let idx = *selected_index;
                         if idx >= total_factory {
                             let user_idx = idx - total_factory;
@@ -446,6 +542,22 @@ impl App {
             }
             ActiveFocus::Mixer => {
                 match key.code {
+                    KeyCode::Char('R') if !key.modifiers.intersects(KeyModifiers::CONTROL | KeyModifiers::ALT) => {
+                        if let Some(track) = self.audio.tracks.get(self.mixer_selected_index)
+                            .filter(|track| track.custom_path.is_some())
+                        {
+                            self.modal = ModalState::NameSound {
+                                source: None,
+                                input_text: track.name.clone(),
+                                error: None,
+                            };
+                        }
+                    }
+                    KeyCode::Char('d') if key.modifiers == KeyModifiers::CONTROL => {
+                        if let Err(err) = self.delete_selected_sound() {
+                            self.modal = ModalState::SoundError(format!("Could not remove sound: {err}"));
+                        }
+                    }
                     KeyCode::Char('a') => {
                         self.modal = ModalState::AddSound(AddSound::new(self.config.last_sound_folder.clone()));
                     }

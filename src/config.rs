@@ -1,4 +1,6 @@
+use std::collections::{BTreeMap, BTreeSet};
 use std::fs;
+use std::io::Write;
 use std::path::PathBuf;
 use serde::{Deserialize, Serialize};
 
@@ -24,6 +26,10 @@ pub struct AppConfig {
     pub presets: Vec<Preset>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub last_sound_folder: Option<PathBuf>,
+    #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
+    pub sound_names: BTreeMap<String, String>,
+    #[serde(default, skip_serializing_if = "BTreeSet::is_empty")]
+    pub removed_sounds: BTreeSet<String>,
 }
 
 fn default_volume() -> f32 {
@@ -54,6 +60,8 @@ impl Default for AppConfig {
             visualizer: default_visualizer(),
             presets: Vec::new(),
             last_sound_folder: None,
+            sound_names: BTreeMap::new(),
+            removed_sounds: BTreeSet::new(),
         }
     }
 }
@@ -78,12 +86,13 @@ impl AppConfig {
 
     pub fn save(&self) -> std::io::Result<()> {
         let path = Self::config_path();
-        if let Some(parent) = path.parent() {
-            fs::create_dir_all(parent)?;
-        }
+        let parent = path.parent().expect("config path has a parent");
+        fs::create_dir_all(parent)?;
         let content = toml::to_string_pretty(self)
-            .map_err(|e| std::io::Error::new(std::io::ErrorKind::Other, e))?;
-        fs::write(path, content)?;
+            .map_err(std::io::Error::other)?;
+        let mut staged = tempfile::NamedTempFile::new_in(parent)?;
+        staged.write_all(content.as_bytes())?;
+        staged.persist(path).map_err(|err| err.error)?;
         Ok(())
     }
 }

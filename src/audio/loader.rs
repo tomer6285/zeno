@@ -110,6 +110,7 @@ pub fn import_user_sound(source: &Path) -> io::Result<TrackInfo> {
     let filename = source.file_name().expect("regular file has a filename");
     let stem = source.file_stem().expect("supported filename has a stem");
     let extension = source.extension().expect("extension was checked");
+    let config = AppConfig::load();
     for suffix in 1.. {
         let destination = if suffix == 1 {
             dir.join(filename)
@@ -120,8 +121,12 @@ pub fn import_user_sound(source: &Path) -> io::Result<TrackInfo> {
             dir.join(name)
         };
 
+        let track = custom_track(destination.clone());
+        if config.removed_sounds.contains(track.id.as_str()) {
+            continue;
+        }
         match staged.persist_noclobber(&destination) {
-            Ok(_) => return Ok(custom_track(destination)),
+            Ok(_) => return Ok(track),
             Err(err) if err.error.kind() == io::ErrorKind::AlreadyExists => staged = err.file,
             Err(err) => return Err(err.error),
         }

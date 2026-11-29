@@ -109,7 +109,9 @@ pub fn render_mixer(
         let is_selected = i == selected_index;
         let prefix = if is_selected { " ▶ " } else { "   " };
 
-        let status_span = if track.enabled && !audio.engine.is_muted {
+        let status_span = if track.playback_error.is_some() {
+            Span::styled(" [ERR] ", Style::default().fg(theme.error))
+        } else if track.enabled && !audio.engine.is_muted {
             Span::styled(
                 " [ON ] ",
                 Style::default().fg(theme.success).add_modifier(Modifier::BOLD),
@@ -186,7 +188,11 @@ pub fn render_mixer(
     if let Some(track) = audio.tracks.get(selected_index) {
         let desc_line = Line::from(vec![
             Span::styled(" ℹ ", Style::default().fg(theme.accent)),
-            Span::styled(&track.description, Style::default().fg(theme.text_muted)),
+            if let Some(err) = &track.playback_error {
+                Span::styled(format!("Cannot play audio: {err}"), Style::default().fg(theme.error))
+            } else {
+                Span::styled(&track.description, Style::default().fg(theme.text_muted))
+            },
         ]);
         f.render_widget(Paragraph::new(desc_line), chunks[2]);
     }
@@ -194,6 +200,8 @@ pub fn render_mixer(
     // 4. Footer Navigation Hint
     let hint_spans = if is_focused {
         Line::from(vec![
+            Span::styled("[a] ", Style::default().fg(theme.accent).add_modifier(Modifier::BOLD)),
+            Span::raw("Add sound  "),
             Span::styled("[j/k] ", Style::default().fg(theme.accent).add_modifier(Modifier::BOLD)),
             Span::raw("Select  "),
             Span::styled("[h/l] ", Style::default().fg(theme.accent).add_modifier(Modifier::BOLD)),

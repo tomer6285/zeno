@@ -13,3 +13,4 @@ ratatui = "0.30.2"
 rodio = "0.23.0"
 serde = { version = "1.0.229", features = ["derive"] }
 toml = "1.1.8"
+tempfile = "3"

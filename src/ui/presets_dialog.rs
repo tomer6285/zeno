@@ -425,6 +425,7 @@ pub fn render_help_modal(
         ("Mixer: j / k", "Navigate sound tracks in mixer"),
         ("Mixer: h / l", "Decrease / Increase volume of selected track"),
         ("Mixer: Enter", "Toggle selected track ON / OFF"),
+        ("Mixer: a", "Add an audio file"),
         ("v", "Open Atmosphere Menu (select from 12 living animations)"),
         ("p", "Open Preset Browser modal (select, preview, apply, or delete)"),
         ("S / Ctrl+S", "Save current mix as a new User Preset"),

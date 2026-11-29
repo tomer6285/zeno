@@ -22,6 +22,8 @@ pub struct AppConfig {
     pub visualizer: VisualizerType,
     #[serde(default)]
     pub presets: Vec<Preset>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub last_sound_folder: Option<PathBuf>,
 }
 
 fn default_volume() -> f32 {
@@ -51,6 +53,7 @@ impl Default for AppConfig {
             auto_advance_pomodoro: false,
             visualizer: default_visualizer(),
             presets: Vec::new(),
+            last_sound_folder: None,
         }
     }
 }

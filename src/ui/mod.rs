@@ -1,3 +1,4 @@
+pub mod add_sound;
 pub mod mixer;
 pub mod presets_dialog;
 pub mod theme;
@@ -157,6 +158,8 @@ pub fn render(f: &mut Frame, app: &mut App) {
             footer_spans.push(Span::raw("Volume  "));
             footer_spans.push(Span::styled("[Enter] ", Style::default().fg(theme.accent).add_modifier(Modifier::BOLD)));
             footer_spans.push(Span::raw("Toggle  "));
+            footer_spans.push(Span::styled("[a] ", Style::default().fg(theme.accent).add_modifier(Modifier::BOLD)));
+            footer_spans.push(Span::raw("Add sound  "));
         }
         ActiveFocus::Visualizer => {
             footer_spans.push(Span::styled("[j/k] ", Style::default().fg(theme.accent).add_modifier(Modifier::BOLD)));
@@ -208,6 +211,9 @@ pub fn render(f: &mut Frame, app: &mut App) {
         }
         ModalState::SaveMixPrompt { input_text } => {
             render_save_preset_modal(f, area, input_text, theme);
+        }
+        ModalState::AddSound(dialog) => {
+            add_sound::render(f, dialog, app.sound_import.is_some(), theme);
         }
         ModalState::Help => {
             render_help_modal(f, area, theme);

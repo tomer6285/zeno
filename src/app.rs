@@ -1,8 +1,11 @@
+use std::path::PathBuf;
+use std::sync::mpsc::{self, Receiver, TryRecvError};
 use std::time::{Duration, Instant};
 use crossterm::event::{KeyCode, KeyEvent, KeyModifiers};
 
 use crate::audio::presets::VisualizerType;
-use crate::audio::AudioController;
+use crate::audio::{AudioController, TrackInfo, loader::import_user_sound};
+use crate::ui::add_sound::{Action, AddSound};
 use crate::config::AppConfig;
 use crate::timer::{TimerAlert, TimerManager, TimerMode};
 use crate::ui::theme::Theme;
@@ -48,6 +51,7 @@ pub enum ModalState {
     PresetBrowser { selected_index: usize },
     VisualizerMenu { selected_index: usize },
     SaveMixPrompt { input_text: String },
+    AddSound(AddSound),
     Help,
 }
 
@@ -63,6 +67,7 @@ pub struct App {
     pub theme: Theme,
     pub config: AppConfig,
     pub last_tick: Instant,
+    pub sound_import: Option<Receiver<std::io::Result<(TrackInfo, PathBuf)>>>,
 }
 
 impl App {
@@ -98,10 +103,12 @@ impl App {
             theme,
             config,
             last_tick: Instant::now(),
+            sound_import: None,
         }
     }
 
     pub fn tick(&mut self) {
+        self.finish_sound_import();
         let now = Instant::now();
         let delta = now.duration_since(self.last_tick);
         self.last_tick = now;
@@ -117,6 +124,54 @@ impl App {
         // 3. Tick visualizer with dynamic spectrum data
         let spectrum = self.audio.get_spectrum_energy();
         self.visual.tick(&spectrum);
+    }
+
+    fn start_sound_import(&mut self, path: PathBuf) {
+        let (sender, receiver) = mpsc::channel();
+        std::thread::spawn(move || {
+            let result = (|| {
+                let path = std::path::absolute(path)?;
+                let folder = path.parent().unwrap_or(&path).to_path_buf();
+                let track = import_user_sound(&path)?;
+                Ok((track, folder))
+            })();
+            let _ = sender.send(result);
+        });
+        self.sound_import = Some(receiver);
+    }
+
+    fn finish_sound_import(&mut self) {
+        let Some(receiver) = &self.sound_import else { return };
+        let result = match receiver.try_recv() {
+            Ok(result) => result,
+            Err(TryRecvError::Empty) => return,
+            Err(TryRecvError::Disconnected) => Err(std::io::Error::other("Import stopped unexpectedly.")),
+        };
+        self.sound_import = None;
+        match result {
+            Ok((track, folder)) => {
+                self.mixer_selected_index = self.audio.tracks.len();
+                self.audio.tracks.push(track);
+                self.config.last_sound_folder = Some(folder);
+                let _ = self.config.save();
+                self.modal = ModalState::None;
+            }
+            Err(err) => {
+                if let ModalState::AddSound(dialog) = &mut self.modal {
+                    dialog.error = Some(format!("Import failed: {err}"));
+                }
+            }
+        }
+    }
+
+    pub fn handle_paste(&mut self, value: &str) {
+        match &mut self.modal {
+            ModalState::AddSound(dialog) if self.sound_import.is_none() => dialog.paste(value),
+            ModalState::SaveMixPrompt { input_text } => {
+                input_text.extend(value.chars().filter(|ch| !ch.is_control()));
+            }
+            _ => {}
+        }
     }
 
     fn handle_timer_alert(&mut self, alert: TimerAlert) {
@@ -147,6 +202,16 @@ impl App {
     pub fn handle_key(&mut self, key: KeyEvent) {
         // 1. Handle modals if open
         match &mut self.modal {
+            ModalState::AddSound(dialog) => {
+                if self.sound_import.is_none() {
+                    match dialog.handle_key(key) {
+                        Some(Action::Cancel) => self.modal = ModalState::None,
+                        Some(Action::Import(path)) => self.start_sound_import(path),
+                        None => {}
+                    }
+                }
+                return;
+            }
             ModalState::Help => {
                 if matches!(key.code, KeyCode::Esc | KeyCode::Char('q') | KeyCode::Char('?')) {
                     self.modal = ModalState::None;
@@ -381,6 +446,9 @@ impl App {
             }
             ActiveFocus::Mixer => {
                 match key.code {
+                    KeyCode::Char('a') => {
+                        self.modal = ModalState::AddSound(AddSound::new(self.config.last_sound_folder.clone()));
+                    }
                     KeyCode::Up | KeyCode::Char('k') => {
                         if self.mixer_selected_index > 0 {
                             self.mixer_selected_index -= 1;

@@ -13,7 +13,7 @@ use crate::audio::track::{TrackId, TrackInfo};
 
 pub struct AudioEngine {
     sink_handle: Option<MixerDeviceSink>,
-    players: HashMap<String, Player>,
+    players: HashMap<TrackId, Player>,
     pub master_volume: f32,
     pub is_muted: bool,
     #[allow(dead_code)]
@@ -46,8 +46,7 @@ impl AudioEngine {
         let Some(handle) = &self.sink_handle else { return };
 
         for track in tracks {
-            let track_key = track.id.as_str().to_string();
-            if self.players.contains_key(&track_key) {
+            if track.custom_path.is_some() || self.players.contains_key(&track.id) {
                 continue;
             }
 
@@ -91,24 +90,16 @@ impl AudioEngine {
                     let src = BinauralSource::new(180.0, track.binaural_hz).repeat_infinite();
                     player.append(src);
                 }
-                TrackId::Custom(_) => {
-                    if let Some(path) = &track.custom_path {
-                        if let Ok(file) = File::open(path) {
-                            if let Ok(decoder) = Decoder::new(BufReader::new(file)) {
-                                player.append(decoder.repeat_infinite());
-                            }
-                        }
-                    }
-                }
+                TrackId::Custom(_) => continue,
             }
 
-            self.players.insert(track_key, player);
+            self.players.insert(track.id.clone(), player);
         }
     }
 
     pub fn set_binaural_hz(&mut self, hz: f32) {
         let Some(handle) = &self.sink_handle else { return };
-        let key = TrackId::Binaural.as_str().to_string();
+        let key = TrackId::Binaural;
 
         let current_vol = self.players.get(&key).map(|p| p.volume()).unwrap_or(0.0);
         let player = Player::connect_new(&handle.mixer());
@@ -137,8 +128,27 @@ impl AudioEngine {
         player.detach();
     }
 
+    fn load_custom_player(&mut self, track: &TrackInfo) -> Result<(), String> {
+        let Some(path) = &track.custom_path else { return Ok(()) };
+        let handle = self.sink_handle.as_ref().ok_or("No audio output device")?;
+        let file = File::open(path).map_err(|err| err.to_string())?;
+        let decoder = Decoder::new_looped(BufReader::new(file)).map_err(|err| err.to_string())?;
+        let player = Player::connect_new(handle.mixer());
+        player.set_volume(0.0);
+        player.pause();
+        player.append(decoder);
+        self.players.insert(track.id.clone(), player);
+        Ok(())
+    }
+
     pub fn update_track_volumes(&mut self, tracks: &mut [TrackInfo]) {
         for track in tracks.iter_mut() {
+            if track.enabled && track.custom_path.is_some() && !self.players.contains_key(&track.id) {
+                track.playback_error = self.load_custom_player(track).err();
+                if track.playback_error.is_some() {
+                    track.enabled = false;
+                }
+            }
             let target_vol = if self.is_muted || !track.enabled {
                 0.0
             } else {
@@ -153,7 +163,7 @@ impl AudioEngine {
                 track.current_volume = target_vol;
             }
 
-            if let Some(player) = self.players.get(track.id.as_str()) {
+            if let Some(player) = self.players.get(&track.id) {
                 player.set_volume(track.current_volume);
                 if track.current_volume > 0.001 {
                     player.play();

@@ -100,6 +100,20 @@ zeno --list-presets
 
 ---
 
+## Custom sounds
+
+Focus the mixer with `Tab` and press `a` to add an MP3, WAV, Ogg Vorbis, or FLAC file. The dialog opens in your home folder or the folder you last imported from. Type to filter folders and files, use `↑`/`↓` to select a suggestion, and press `Tab` to complete it. `Enter` opens a folder or imports a file. You can also paste a full path, including spaces. Use `Ctrl+U` to clear the path and `Esc` to close the dialog.
+
+The import copies the file into Zeno's sounds folder. The new track is selected and off. Press `Enter` to loop it, adjust its volume with `h`/`l`, and save the mix with `S`.
+
+To import several files from a shell:
+
+```bash
+zeno sounds add ~/Music/creek.flac ~/"Music/my recording.wav"
+```
+
+Use shell quoting around paths with spaces, leaving a leading `~` outside the quotes so the shell can expand it. You can also copy files directly into `~/.config/zeno/sounds/` on Linux with the default config location. Zeno discovers them on restart.
+
 ## Configuration
 
 Settings and custom presets are stored at `~/.config/zeno/config.toml`:

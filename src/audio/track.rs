@@ -69,6 +69,7 @@ pub struct TrackInfo {
     pub enabled: bool,
     pub binaural_hz: f32,     // If binaural: beat frequency (e.g. 10.0 or 40.0 Hz)
     pub custom_path: Option<PathBuf>,
+    pub playback_error: Option<String>,
 }
 
 impl TrackInfo {
@@ -88,6 +89,7 @@ impl TrackInfo {
             enabled: false,
             binaural_hz: 10.0,
             custom_path: None,
+            playback_error: None,
         }
     }
 }

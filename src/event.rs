@@ -7,6 +7,7 @@ use std::time::{Duration, Instant};
 pub enum Event {
     Tick,
     Key(KeyEvent),
+    Paste(String),
     #[allow(dead_code)]
     Mouse(MouseEvent),
     #[allow(dead_code)]
@@ -34,6 +35,11 @@ impl EventHandler {
                         match event::read() {
                             Ok(CrosstermEvent::Key(key)) => {
                                 if sender.send(Event::Key(key)).is_err() {
+                                    break;
+                                }
+                            }
+                            Ok(CrosstermEvent::Paste(value)) => {
+                                if sender.send(Event::Paste(value)).is_err() {
                                     break;
                                 }
                             }

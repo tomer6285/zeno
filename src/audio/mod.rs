@@ -119,10 +119,35 @@ impl AudioController {
     pub fn apply_preset(&mut self, preset: &Preset) {
         self.active_preset_name = Some(preset.name.clone());
 
-        // Update tracks
+        // Older user presets stored custom sounds by stem. Resolve only unique
+        // names that do not also identify a built-in track.
+        let mut legacy_keys = HashMap::new();
+        if !preset.is_builtin {
+            let mut counts = HashMap::new();
+            for track in &self.tracks {
+                let key = match &track.custom_path {
+                    Some(path) => path.file_stem().and_then(|stem| stem.to_str()),
+                    None => Some(track.id.as_str()),
+                };
+                if let Some(key) = key {
+                    *counts.entry(key).or_insert(0) += 1;
+                }
+            }
+            for track in &self.tracks {
+                if let Some(stem) = track.custom_path.as_deref()
+                    .and_then(std::path::Path::file_stem)
+                    .and_then(|stem| stem.to_str())
+                    .filter(|stem| !stem.starts_with("custom:") && counts.get(stem) == Some(&1))
+                    && let Some(&volume) = preset.tracks.get(stem)
+                {
+                    legacy_keys.insert(track.id.clone(), volume);
+                }
+            }
+        }
+
         for track in self.tracks.iter_mut() {
             let key = track.id.as_str();
-            if let Some(&vol) = preset.tracks.get(key) {
+            if let Some(&vol) = preset.tracks.get(key).or_else(|| legacy_keys.get(&track.id)) {
                 track.volume = vol;
                 track.enabled = vol > 0.001;
             } else {

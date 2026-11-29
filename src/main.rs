@@ -8,11 +8,13 @@ mod ui;
 use std::error::Error;
 use std::io::{self, stdout};
 use std::panic;
+use std::path::PathBuf;
 use std::time::Duration;
 
-use clap::Parser;
+use clap::{Parser, Subcommand};
 use crossterm::{
     cursor::{Hide, Show},
+    event::{DisableBracketedPaste, EnableBracketedPaste},
     execute,
     terminal::{disable_raw_mode, enable_raw_mode, EnterAlternateScreen, LeaveAlternateScreen},
 };
@@ -49,26 +51,61 @@ struct Cli {
     /// List all available built-in and user presets
     #[arg(long)]
     list_presets: bool,
+
+    #[command(subcommand)]
+    command: Option<Command>,
+}
+
+#[derive(Debug, Subcommand)]
+enum Command {
+    /// Manage custom mixer sounds
+    Sounds {
+        #[command(subcommand)]
+        command: SoundsCommand,
+    },
+}
+
+#[derive(Debug, Subcommand)]
+enum SoundsCommand {
+    /// Copy audio files into Zeno's sounds folder
+    Add {
+        #[arg(required = true)]
+        paths: Vec<PathBuf>,
+    },
 }
 
 fn setup_panic_hook() {
     let original_hook = panic::take_hook();
     panic::set_hook(Box::new(move |panic_info| {
         let _ = disable_raw_mode();
-        let _ = execute!(stdout(), LeaveAlternateScreen, Show);
+        let _ = execute!(stdout(), DisableBracketedPaste, LeaveAlternateScreen, Show);
         original_hook(panic_info);
     }));
 }
 
 fn restore_terminal(terminal: &mut Terminal<CrosstermBackend<io::Stdout>>) -> Result<(), Box<dyn Error>> {
     disable_raw_mode()?;
-    execute!(terminal.backend_mut(), LeaveAlternateScreen, Show)?;
+    execute!(terminal.backend_mut(), DisableBracketedPaste, LeaveAlternateScreen, Show)?;
     terminal.show_cursor()?;
     Ok(())
 }
 
 fn main() -> Result<(), Box<dyn Error>> {
     let cli = Cli::parse();
+
+    if let Some(Command::Sounds { command: SoundsCommand::Add { paths } }) = cli.command {
+        let mut failed = false;
+        for path in paths {
+            match audio::loader::import_user_sound(&path) {
+                Ok(track) => println!("Added {}", track.custom_path.unwrap_or(path).display()),
+                Err(err) => {
+                    eprintln!("{}: {err}", path.display());
+                    failed = true;
+                }
+            }
+        }
+        return if failed { Err("One or more sounds could not be imported".into()) } else { Ok(()) };
+    }
 
     // If --list-presets flag is given, display presets and exit
     if cli.list_presets {
@@ -91,7 +128,7 @@ fn main() -> Result<(), Box<dyn Error>> {
     // Terminal initialization
     enable_raw_mode()?;
     let mut stdout = stdout();
-    execute!(stdout, EnterAlternateScreen, Hide)?;
+    execute!(stdout, EnterAlternateScreen, EnableBracketedPaste, Hide)?;
     let backend = CrosstermBackend::new(stdout);
     let mut terminal = Terminal::new(backend)?;
 
@@ -139,6 +176,7 @@ fn main() -> Result<(), Box<dyn Error>> {
             Event::Resize(_, _) => {
                 terminal.autoresize()?;
             }
+            Event::Paste(value) => app.handle_paste(&value),
             Event::Mouse(_) => {}
         }
     }

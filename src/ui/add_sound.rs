@@ -171,14 +171,19 @@ impl AddSound {
             KeyCode::Esc => return Some(Action::Cancel),
             KeyCode::Up if !self.matches.is_empty() => {
                 self.selected = Some(
-                    self.selected
-                        .map_or(self.matches.len() - 1, |i| i.saturating_sub(1)),
+                    self.selected.map_or(self.matches.len() - 1, |i| {
+                        if i == 0 {
+                            self.matches.len() - 1
+                        } else {
+                            i - 1
+                        }
+                    }),
                 );
             }
             KeyCode::Down if !self.matches.is_empty() => {
                 self.selected = Some(
                     self.selected
-                        .map_or(0, |i| (i + 1).min(self.matches.len() - 1)),
+                        .map_or(0, |i| (i + 1) % self.matches.len()),
                 );
             }
             KeyCode::Tab if !self.matches.is_empty() => {

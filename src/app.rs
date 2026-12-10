@@ -564,11 +564,15 @@ impl App {
                     KeyCode::Up | KeyCode::Char('k') => {
                         if self.mixer_selected_index > 0 {
                             self.mixer_selected_index -= 1;
+                        } else {
+                            self.mixer_selected_index = self.audio.tracks.len().saturating_sub(1);
                         }
                     }
                     KeyCode::Down | KeyCode::Char('j') => {
                         if !self.audio.tracks.is_empty() && self.mixer_selected_index + 1 < self.audio.tracks.len() {
                             self.mixer_selected_index += 1;
+                        } else {
+                            self.mixer_selected_index = 0;
                         }
                     }
                     KeyCode::Left | KeyCode::Char('h') => {
